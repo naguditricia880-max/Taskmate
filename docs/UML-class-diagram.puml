@@ -1,0 +1,148 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+class Main {
+  - input: ConsoleInput
+  - output: PrintStream
+  - repository: FileDataRepository
+  - courseService: CourseService
+  - tracker: AssignmentTracker
+  - assignmentService: AssignmentService
+  {static} + main(args: String[]): void
+  {static} + run(scanner: Scanner, output: PrintStream, dataDirectory: Path): void
+}
+
+class Course {
+  - code: String
+  - name: String
+  + getCode(): String
+  + getName(): String
+  + rename(name: String): void
+}
+
+enum AssignmentStatus {
+  PENDING
+  COMPLETED
+}
+
+abstract class Assignment {
+  - id: String
+  - title: String
+  - description: String
+  - deadline: LocalDate
+  - status: AssignmentStatus
+  - course: Course
+  + updateTitle(title: String): void
+  + updateDescription(description: String): void
+  + updateDeadline(deadline: LocalDate): void
+  + markCompleted(): boolean
+  {abstract} + displayDetails(): String
+}
+
+class IndividualAssignment {
+  - responsibleStudent: String
+  + updateResponsibleStudent(name: String): void
+  + displayDetails(): String
+}
+
+class GroupAssignment {
+  - groupName: String
+  - groupSize: int
+  + updateGroupName(name: String): void
+  + updateGroupSize(size: int): void
+  + displayDetails(): String
+}
+
+class AssignmentTracker {
+  - assignments: Map<String, Assignment>
+  + addAssignment(assignment: Assignment): void
+  + removeAssignment(id: String): boolean
+  + findById(id: String): Optional<Assignment>
+  + searchAssignments(title: String): List<Assignment>
+  + getAllAssignments(): List<Assignment>
+  + getPendingAssignments(): List<Assignment>
+  + getCompletedAssignments(): List<Assignment>
+  + getAssignmentsByCourse(course: Course): List<Assignment>
+  + getDeadlineReminders(today: LocalDate, daysAhead: int): List<Assignment>
+  + markCompleted(id: String): boolean
+}
+
+class CourseService {
+  - courses: Map<String, Course>
+  + addCourse(course: Course): void
+  + findByCode(code: String): Optional<Course>
+  + getAllCourses(): List<Course>
+  ~ renameCourse(code: String, newName: String): Course
+  ~ removeCourse(code: String): boolean
+}
+
+class AssignmentService {
+  - tracker: AssignmentTracker
+  - courseService: CourseService
+  + addAssignment(assignment: Assignment): void
+  + updateAssignment(id: String, title: String, description: String, deadline: LocalDate): void
+  + markCompleted(id: String): boolean
+  + removeAssignment(id: String): boolean
+  + searchAssignments(title: String): List<Assignment>
+  + renameCourse(code: String, newName: String): void
+  + deleteCourse(code: String): void
+  + getDeadlineReminders(today: LocalDate, daysAhead: int): List<Assignment>
+}
+
+class FileDataRepository {
+  - coursesFile: Path
+  - assignmentsFile: Path
+  - ioLockFile: Path
+  - sessionLockFile: Path
+  + load(): LoadResult
+  + save(courses: List<Course>, assignments: List<Assignment>): void
+  + acquireSessionLock(): SessionLock
+}
+
+class SessionLock {
+  + close(): void
+}
+
+class LoadResult <<record>> {
+  + courses: List<Course>
+  + assignments: List<Assignment>
+  + warnings: List<String>
+}
+
+class ConsoleInput {
+  + readLine(prompt: String): String
+  + readRequired(prompt: String, label: String): String
+  + readInteger(prompt: String, minimum: int, maximum: int): int
+}
+
+class InputValidator {
+  {static} + requireText(value: String, label: String): String
+  {static} + parseDate(value: String): LocalDate
+  {static} + parsePositiveInteger(value: String, label: String): int
+}
+
+Assignment <|-- IndividualAssignment
+Assignment <|-- GroupAssignment
+Course "1" <-- "0..*" Assignment : belongs to
+Assignment --> "1" AssignmentStatus : state
+AssignmentTracker "1" o-- "0..*" Assignment : manages
+CourseService "1" o-- "0..*" Course : manages
+AssignmentService --> "1" AssignmentTracker
+AssignmentService --> "1" CourseService
+Main --> AssignmentService
+Main --> FileDataRepository
+Main --> ConsoleInput
+Main ..> InputValidator
+FileDataRepository ..> LoadResult : returns
+FileDataRepository ..> SessionLock : acquires
+
+note right of Course
+  Course codes are unique
+  (case-insensitive).
+end note
+note bottom of Assignment
+  A course can be associated with
+  zero or many assignments;
+  each assignment has exactly one course.
+end note
+@enduml
